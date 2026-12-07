@@ -1,0 +1,7 @@
+# Everything needed to run the app and all tests locally:
+#   pip install -r requirements-dev.txt
+#   python -m playwright install chromium
+-r requirements.txt
+pytest==8.3.3
+pytest-cov==7.1.0
+pytest-playwright==0.10.0

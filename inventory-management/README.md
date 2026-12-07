@@ -173,6 +173,7 @@ target `http://127.0.0.1:5000` by default; use `--base-url` or the
 | File | Owner | Workflows |
 |---|---|---|
 | `tests/e2e/test_a4_augustine.py` | Augustine | Record stock IN/OUT and check history and quantity on hand; quantity boundary (0 rejected, 1 accepted) |
+| `tests/e2e/test_a4_ivan.py` | Ivan | Add two products and delete one; supplier with a missing name or malformed email is rejected |
 
 GitHub Actions runs the unit tests with coverage and, in a second job, builds
 the Docker image and runs the E2E tests against the running container.

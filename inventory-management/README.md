@@ -5,16 +5,54 @@ Data is stored **in memory** (plain Python objects, no database) and is reset
 every time the app restarts — this project is meant to run before you've
 covered databases.
 
+## Prerequisites
+
+- Python 3.12+ (3.10 or newer works) and `pip`
+- Docker Desktop (macOS/Windows) or Docker Engine (Linux), only for the container
+- Chromium for Playwright, only for the E2E tests (installed below)
+
 ## Setup
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
+python -m playwright install chromium
 python run.py
 ```
 
 The API runs at `http://127.0.0.1:5000`.
+
+`requirements.txt` holds only what the app needs to run (it is what the Docker
+image installs). `requirements-dev.txt` adds pytest, coverage and Playwright.
+
+## Run with Docker
+
+All commands are run from this `inventory-management/` folder.
+
+```bash
+docker build -t cisc327-a4 .                                # build the image
+docker run --rm -p 5000:5000 --name cisc327-a4 cisc327-a4   # run it
+docker stop cisc327-a4                                      # stop it (or Ctrl+C)
+```
+
+The container serves Flask on `0.0.0.0` inside the container and exposes
+**port 5000**, published to `http://127.0.0.1:5000` on your computer.
+
+To run the published image without building it:
+
+```bash
+docker run --rm -p 5000:5000 <dockerhub-username>/cisc327-a4:latest
+```
+
+> **Data does not persist.** The app keeps everything in memory, so all
+> products, suppliers and transactions are lost when the container stops
+> (and the IDs start again at 1 the next time it runs).
+
+> **macOS:** AirPlay Receiver also listens on port 5000. If the page shows a
+> 403 or `docker run` says the port is in use, turn off *System Settings >
+> General > AirDrop & Handoff > AirPlay Receiver*, or publish another port
+> (`-p 5001:5000`) and run the tests with `--base-url http://127.0.0.1:5001`.
 
 ## Web UI
 
@@ -103,10 +141,39 @@ a body is no longer supported; callers must provide `quantity_received`.
 
 ## Tests
 
+Unit and integration tests (Flask test client, no server needed):
+
 ```bash
-python -m pytest -v
+python -m pytest -v --ignore=tests/e2e
 ```
 
-The tests in `tests/augustine-ivan-tests.py` cover search, receipt discrepancies,
-stock updates, repeated receipts, and invalid quantities. `pytest.ini` includes
-this filename in normal test discovery.
+### End-to-end (browser) tests
+
+The Playwright tests in `tests/e2e/` drive a real Chromium browser through the
+web UI over HTTP, so the app must already be running. Start it in one
+terminal, either locally or in Docker:
+
+```bash
+python run.py                                   # local
+docker run --rm -p 5000:5000 cisc327-a4         # or the container
+```
+
+Then, in a second terminal:
+
+```bash
+python -m pytest tests/e2e -v --headed   # watch the browser
+python -m pytest tests/e2e -v            # headless
+```
+
+Each test creates its own products and suppliers with unique SKUs/emails, so
+the tests can run in any order, repeatedly, against the same server. They
+target `http://127.0.0.1:5000` by default; use `--base-url` or the
+`E2E_BASE_URL` environment variable for another address.
+
+| File | Owner | Workflows |
+|---|---|---|
+| `tests/e2e/test_a4_augustine.py` | Augustine | Record stock IN/OUT and check history and quantity on hand; quantity boundary (0 rejected, 1 accepted) |
+| `tests/e2e/test_a4_ivan.py` | Ivan | Add two products and delete one; supplier with a missing name or malformed email is rejected |
+
+GitHub Actions runs the unit tests with coverage and, in a second job, builds
+the Docker image and runs the E2E tests against the running container.
